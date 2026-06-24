@@ -1,0 +1,3 @@
+`mergeGridR` implements generic falling-block number merge puzzle mechanics,
+rendering, simulation, and benchmarking utilities using original package code
+and assets.

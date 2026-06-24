@@ -1,0 +1,1457 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mergeGridR Static</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08111f;
+      --panel: #0f1a2b;
+      --cell: #172130;
+      --line: #2e3e52;
+      --text: #edf2f7;
+      --muted: #9fb0c4;
+      --accent: #39a7d8;
+      --good: #51b97a;
+      --warn: #ef7e4a;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 15% 12%, rgba(57, 167, 216, 0.16), transparent 32%),
+        linear-gradient(145deg, #08111f 0%, #101b2b 50%, #162134 100%);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    body { padding: 18px; }
+    .shell {
+      width: min(1080px, 100%);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(320px, 680px) minmax(240px, 320px);
+      gap: 18px;
+      align-items: start;
+    }
+    .game-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      width: min(100%, calc((100vh - 185px) * 5 / 7));
+      margin: 0 0 12px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .game-header h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+    .header-preview {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: min(100%, 250px);
+      flex: 1 1 240px;
+    }
+    .header-preview .stat-label {
+      margin-top: 0;
+      white-space: nowrap;
+    }
+    .panel {
+      background: rgba(10, 18, 31, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 8px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.26);
+    }
+    .board-panel { padding: 12px; }
+    .side-panel { padding: 16px; }
+    .board-wrap {
+      position: relative;
+      width: min(100%, calc((100vh - 185px) * 5 / 7));
+      max-height: calc(100vh - 185px);
+      aspect-ratio: 5 / 7;
+      margin: 0 auto;
+      background: #0b111c;
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .label-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .tile-label {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f8fafc;
+      font-weight: 850;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      line-height: 1;
+    }
+    .column-row {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .column-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .next-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      margin-top: 0;
+      flex: 1;
+      min-width: 80px;
+    }
+    button, input, select {
+      font: inherit;
+    }
+    button {
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: #20384b;
+      color: var(--text);
+      font-weight: 750;
+      cursor: pointer;
+    }
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+    .column-row button {
+      min-width: 0;
+      background: #172130;
+      font-weight: 800;
+    }
+    .column-row button.selected {
+      background: var(--accent);
+      color: #06101d;
+      border-color: #79d0f2;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: #111c2e;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .stat-label {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 12px;
+    }
+    .stat-value {
+      font-size: 25px;
+      font-weight: 850;
+      line-height: 1.2;
+    }
+    .next-tile {
+      flex: 1 1 0;
+      max-width: var(--preview-tile-max, 30%);
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 10px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 850;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #20384b;
+    }
+    .field {
+      margin-top: 10px;
+    }
+    .field label {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 5px;
+    }
+    .field input, .field select {
+      width: 100%;
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: #101b2b;
+      color: var(--text);
+      padding: 6px 9px;
+    }
+    .solver-panel {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .restart {
+      width: 100%;
+      border: 0;
+      background: var(--good);
+      color: #05120b;
+      margin-top: 16px;
+    }
+    .continue {
+      width: 100%;
+      border: 0;
+      background: var(--accent);
+      color: #06101d;
+      margin-top: 12px;
+      display: none;
+    }
+    .message {
+      min-height: 30px;
+      color: #dbe7f5;
+      font-weight: 650;
+      margin-top: 14px;
+    }
+    .note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+      margin-top: 12px;
+    }
+    .game-over {
+      border: 1px solid rgba(239, 126, 74, 0.45);
+      background: rgba(239, 126, 74, 0.14);
+      color: #ffd6c2;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 12px;
+      font-weight: 750;
+      display: none;
+    }
+    @media (max-width: 840px) {
+      body { padding: 10px; }
+      .shell { grid-template-columns: 1fr; }
+      .game-header {
+        gap: 8px;
+        width: min(100%, calc((100vh - 195px) * 5 / 7));
+      }
+      .game-header h1 { font-size: 23px; }
+      .header-preview { width: 100%; }
+      .next-tile {
+        min-height: 38px;
+        min-width: 38px;
+      }
+      .board-wrap {
+        width: min(100%, calc((100vh - 195px) * 5 / 7));
+        max-height: calc(100vh - 195px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell" data-mergegridr-static="true">
+    <section>
+      <div class="game-header">
+        <h1>mergeGridR Static</h1>
+        <div class="header-preview" aria-label="Next tiles">
+          <div class="stat-label">Next</div>
+          <div id="nextRow" class="next-row"></div>
+        </div>
+      </div>
+      <div class="panel board-panel">
+        <div id="boardWrap" class="board-wrap">
+          <canvas id="boardCanvas"></canvas>
+          <div id="labelLayer" class="label-layer"></div>
+        </div>
+        <div id="columnRow" class="column-row" aria-label="Columns"></div>
+      </div>
+    </section>
+    <aside class="panel side-panel">
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">Score</div>
+          <div id="score" class="stat-value">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Best</div>
+          <div id="best" class="stat-value">0</div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="preview">Preview</label>
+        <input id="preview" type="number" min="1" step="1" value="1">
+      </div>
+      <div class="field">
+        <label for="distribution">Spawn</label>
+        <select id="distribution">
+          <option value="weighted" selected>Weighted low</option>
+          <option value="weighted_high">Weighted high</option>
+          <option value="uniform">Uniform</option>
+        </select>
+      </div>
+      <div class="field">
+        <label><input id="animate" type="checkbox" checked> Animate</label>
+      </div>
+      <div class="solver-panel">
+        <div class="stat-label">Autoplay</div>
+        <div class="actions">
+          <button id="hint">Hint</button>
+          <button id="autoMove">Auto Move</button>
+          <button id="speed">Speed x1</button>
+          <button id="instant">Instant</button>
+        </div>
+        <div class="field">
+          <label><input id="autoplay" type="checkbox"> Autoplay</label>
+        </div>
+      </div>
+      <button id="continueGame" class="continue">Continue</button>
+      <button id="restart" class="restart">Restart</button>
+      <div id="message" class="message"></div>
+      <div id="gameOver" class="game-over">Game over</div>
+      <div class="note">
+        Standalone HTML version. Game logic and continues run in the browser.
+        Scores are stored in this browser only and are separated by preview
+        horizon.
+      </div>
+    </aside>
+  </main>
+  <script>
+  (function() {
+    "use strict";
+
+    const VERSION = "mergeGridR-static-v1";
+    const DEFAULT_CONFIG = Object.freeze({
+      rows: 7,
+      cols: 5,
+      nextCount: 1,
+      spawnDistribution: "weighted",
+      spawnWeightDecay: 0.55,
+      maxSpawnValue: 256,
+      maxContinues: 3,
+      continueClearRows: 3
+    });
+    const PALETTE = {
+      2: [57, 167, 216, 255],
+      4: [81, 185, 122, 255],
+      8: [242, 184, 75, 255],
+      16: [239, 126, 74, 255],
+      32: [217, 84, 107, 255],
+      64: [140, 98, 214, 255],
+      128: [61, 125, 216, 255],
+      256: [36, 163, 154, 255],
+      512: [185, 137, 42, 255],
+      1024: [212, 90, 164, 255],
+      2048: [104, 119, 232, 255],
+      4096: [168, 85, 51, 255]
+    };
+
+    function clampInt(value, fallback, min) {
+      const out = Number(value);
+      if (!Number.isFinite(out)) return fallback;
+      const intValue = Math.trunc(out);
+      return intValue < min ? fallback : intValue;
+    }
+
+    function normalizeConfig(config) {
+      const source = Object.assign({}, DEFAULT_CONFIG, config || {});
+      const nextCount = clampInt(source.nextCount, DEFAULT_CONFIG.nextCount, 1);
+      const rows = clampInt(source.rows, DEFAULT_CONFIG.rows, 2);
+      const cols = clampInt(source.cols, DEFAULT_CONFIG.cols, 2);
+      const maxSpawnValue = clampInt(source.maxSpawnValue, DEFAULT_CONFIG.maxSpawnValue, 2);
+      const maxContinues = clampInt(source.maxContinues, DEFAULT_CONFIG.maxContinues, 0);
+      const continueClearRows = clampInt(source.continueClearRows, DEFAULT_CONFIG.continueClearRows, 1);
+      return {
+        rows: rows,
+        cols: cols,
+        nextCount: nextCount,
+        spawnDistribution: ["weighted", "weighted_high", "uniform"].includes(source.spawnDistribution)
+          ? source.spawnDistribution
+          : "weighted",
+        spawnWeightDecay: Math.min(1, Math.max(Number.EPSILON, Number(source.spawnWeightDecay) || 0.55)),
+        maxSpawnValue: maxSpawnValue,
+        maxContinues: maxContinues,
+        continueClearRows: continueClearRows
+      };
+    }
+
+    function sanitizeSeed(seed) {
+      const out = Number(seed) >>> 0;
+      return out === 0 ? 1 : out;
+    }
+
+    function nextSeed(seed) {
+      const out = (Math.imul(1664525, seed >>> 0) + 1013904223) >>> 0;
+      return out === 0 ? 1 : out;
+    }
+
+    function randomUnit(seedRef) {
+      seedRef.value = nextSeed(seedRef.value);
+      return seedRef.value / 4294967296;
+    }
+
+    function emptyBoard(rows, cols) {
+      return Array.from({ length: rows }, () => Array(cols).fill(0));
+    }
+
+    function cloneBoard(board) {
+      return board.map(row => row.slice());
+    }
+
+    function emptyHighlight(rows, cols) {
+      return Array.from({ length: rows }, () => Array(cols).fill(0));
+    }
+
+    function cellHighlight(rows, cols, row, col, marker) {
+      const highlight = emptyHighlight(rows, cols);
+      if (row >= 0 && row < rows && col >= 0 && col < cols) {
+        highlight[row][col] = marker;
+      }
+      return highlight;
+    }
+
+    function componentHighlight(rows, cols, component, marker) {
+      const highlight = emptyHighlight(rows, cols);
+      component.forEach(cell => {
+        highlight[cell.row][cell.col] = marker;
+      });
+      return highlight;
+    }
+
+    function addFrame(frames, board, highlight, phase) {
+      frames.push({
+        board: cloneBoard(board),
+        highlight: highlight ? highlight.map(row => row.slice()) : emptyHighlight(board.length, board[0].length),
+        phase: phase
+      });
+    }
+
+    function boardMax(board) {
+      let maxValue = 2;
+      board.forEach(row => row.forEach(value => {
+        if (value > maxValue) maxValue = value;
+      }));
+      return maxValue;
+    }
+
+    function spawnValuesForObserved(config, maxObservedTile) {
+      let cap = Math.min(Math.max(Number(maxObservedTile) || 2, 2), config.maxSpawnValue);
+      if (cap < 2) cap = 2;
+      const values = [];
+      for (let value = 2; value <= cap; value *= 2) {
+        values.push(value);
+        if (value > cap / 2) break;
+      }
+      return values;
+    }
+
+    function spawnValuesForBoard(config, board) {
+      return spawnValuesForObserved(config, boardMax(board));
+    }
+
+    function spawnWeightsForValues(config, count) {
+      if (config.spawnDistribution === "uniform") {
+        return Array(count).fill(1);
+      }
+      const weights = [];
+      let weight = 1;
+      for (let i = 0; i < count; i += 1) {
+        weights.push(0);
+      }
+      for (let i = 0; i < count; i += 1) {
+        const index = config.spawnDistribution === "weighted_high" ? count - i - 1 : i;
+        weights[index] = weight;
+        weight *= config.spawnWeightDecay;
+      }
+      return weights;
+    }
+
+    function drawTile(values, weights, seedRef) {
+      if (values.length === 1) return values[0];
+      const total = weights.reduce((a, b) => a + b, 0);
+      const mark = randomUnit(seedRef) * total;
+      let running = 0;
+      for (let i = 0; i < values.length; i += 1) {
+        running += weights[i];
+        if (mark <= running) return values[i];
+      }
+      return values[values.length - 1];
+    }
+
+    function drawTileForBoard(config, board, seedRef) {
+      const values = spawnValuesForBoard(config, board);
+      const weights = spawnWeightsForValues(config, values.length);
+      return drawTile(values, weights, seedRef);
+    }
+
+    function drawTileForObserved(config, maxObservedTile, seedRef) {
+      const values = spawnValuesForObserved(config, maxObservedTile);
+      const weights = spawnWeightsForValues(config, values.length);
+      return drawTile(values, weights, seedRef);
+    }
+
+    function drawQueue(config, board, seedRef) {
+      return Array.from({ length: config.nextCount }, () => drawTileForBoard(config, board, seedRef));
+    }
+
+    function boardIsOver(board) {
+      const topRow = board.length - 1;
+      for (let col = 0; col < board[0].length; col += 1) {
+        if (board[topRow][col] === 0) return false;
+      }
+      return true;
+    }
+
+    function legalColumns(state) {
+      if (state.over) return [];
+      const topRow = state.config.rows - 1;
+      const cols = [];
+      for (let col = 0; col < state.config.cols; col += 1) {
+        if (state.board[topRow][col] === 0) cols.push(col + 1);
+      }
+      return cols;
+    }
+
+    function applyGravity(board, activeRow, activeCol) {
+      const rows = board.length;
+      const cols = board[0].length;
+      let newActiveRow = activeRow;
+      for (let col = 0; col < cols; col += 1) {
+        const values = [];
+        const active = [];
+        for (let row = 0; row < rows; row += 1) {
+          const value = board[row][col];
+          if (value !== 0) {
+            values.push(value);
+            active.push(row === activeRow && col === activeCol);
+          }
+        }
+        for (let row = 0; row < rows; row += 1) board[row][col] = 0;
+        for (let i = 0; i < values.length; i += 1) {
+          board[i][col] = values[i];
+          if (active[i]) newActiveRow = i;
+        }
+      }
+      return newActiveRow;
+    }
+
+    function findComponent(board, startRow, startCol) {
+      const rows = board.length;
+      const cols = board[0].length;
+      const value = board[startRow][startCol];
+      const component = [];
+      if (value === 0) return component;
+
+      const seen = Array.from({ length: rows }, () => Array(cols).fill(false));
+      const pending = [{ row: startRow, col: startCol }];
+      seen[startRow][startCol] = true;
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+      while (pending.length) {
+        const cell = pending.shift();
+        component.push(cell);
+        dirs.forEach(dir => {
+          const nr = cell.row + dir[0];
+          const nc = cell.col + dir[1];
+          if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || seen[nr][nc]) return;
+          if (board[nr][nc] === value) {
+            seen[nr][nc] = true;
+            pending.push({ row: nr, col: nc });
+          }
+        });
+      }
+
+      return component;
+    }
+
+    function componentAnchor(component) {
+      return component.reduce((anchor, cell) => {
+        if (cell.row < anchor.row || (cell.row === anchor.row && cell.col < anchor.col)) {
+          return cell;
+        }
+        return anchor;
+      }, component[0]);
+    }
+
+    function mergeComponent(board, component, anchorRow, anchorCol) {
+      const value = board[component[0].row][component[0].col];
+      const sourceBoard = cloneBoard(board);
+      component.forEach(cell => {
+        board[cell.row][cell.col] = 0;
+      });
+      const createdValue = value * Math.pow(2, component.length - 1);
+      board[anchorRow][anchorCol] = createdValue;
+      const newActiveRow = applyGravity(board, anchorRow, anchorCol);
+      return {
+        merged: true,
+        activeRow: newActiveRow,
+        activeCol: anchorCol,
+        createdValue: createdValue,
+        component: component,
+        sourceBoard: sourceBoard,
+        resultBoard: cloneBoard(board)
+      };
+    }
+
+    function tryMerge(board, activeRow, activeCol) {
+      const value = board[activeRow][activeCol];
+      if (value === 0) return { merged: false, activeRow: activeRow, activeCol: activeCol };
+
+      const component = findComponent(board, activeRow, activeCol);
+      if (component.length < 2) {
+        return { merged: false, activeRow: activeRow, activeCol: activeCol };
+      }
+
+      return mergeComponent(board, component, activeRow, activeCol);
+    }
+
+    function findGlobalMerge(board) {
+      const rows = board.length;
+      const cols = board[0].length;
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          if (board[row][col] === 0) continue;
+          const component = findComponent(board, row, col);
+          if (component.length < 2) continue;
+          const anchor = componentAnchor(component);
+          return mergeComponent(board, component, anchor.row, anchor.col);
+        }
+      }
+      return { merged: false, activeRow: 0, activeCol: 0 };
+    }
+
+    function newGame(config, seed) {
+      const finalConfig = normalizeConfig(config);
+      const seedRef = { value: sanitizeSeed(seed == null ? Date.now() : seed) };
+      const board = emptyBoard(finalConfig.rows, finalConfig.cols);
+      const nextTiles = drawQueue(finalConfig, board, seedRef);
+      return {
+        board: board,
+        score: 0,
+        nextTiles: nextTiles,
+        rngSeed: seedRef.value,
+        over: false,
+        moves: 0,
+        config: finalConfig,
+        lastDrop: {
+          column: null,
+          row: null,
+          value: null,
+          finalValue: null,
+          merges: 0,
+          created: [],
+          componentSizes: []
+        },
+        animation: { frames: [] },
+        continuesUsed: 0,
+        continuesRemaining: finalConfig.maxContinues,
+        maxObservedTile: 2,
+        lastContinue: {
+          clearedRows: 0,
+          continuesUsed: 0,
+          continuesRemaining: finalConfig.maxContinues
+        },
+        message: "Ready."
+      };
+    }
+
+    function dropTile(state, column, options) {
+      const includeAnimation = !!(options && options.animate);
+      const config = normalizeConfig(state.config);
+      const rows = config.rows;
+      const cols = config.cols;
+      const activeCol = clampInt(column, 1, 1) - 1;
+      if (activeCol < 0 || activeCol >= cols) throw new Error("column is outside the board.");
+      if (state.over || boardIsOver(state.board)) throw new Error("Game is over. Start a new game.");
+      if (state.board[rows - 1][activeCol] !== 0) throw new Error("Column is full.");
+
+      const board = cloneBoard(state.board);
+      let maxObservedTile = Math.max(Number(state.maxObservedTile) || 2, boardMax(board));
+      const continuesUsed = Number.isFinite(Number(state.continuesUsed)) ? Number(state.continuesUsed) : 0;
+      const continuesRemaining = Number.isFinite(Number(state.continuesRemaining))
+        ? Number(state.continuesRemaining)
+        : Math.max(0, config.maxContinues - continuesUsed);
+      const nextTiles = state.nextTiles.slice();
+      if (!nextTiles.length) throw new Error("state must contain at least one next tile.");
+      const droppedValue = nextTiles[0];
+      let activeRow = 0;
+      while (activeRow < rows && board[activeRow][activeCol] !== 0) activeRow += 1;
+
+      const frames = [];
+      if (includeAnimation) {
+        for (let row = rows - 1; row >= activeRow; row -= 1) {
+          const dropBoard = cloneBoard(board);
+          dropBoard[row][activeCol] = droppedValue;
+          addFrame(frames, dropBoard, cellHighlight(rows, cols, row, activeCol, 2), "drop");
+        }
+      }
+
+      board[activeRow][activeCol] = droppedValue;
+      if (includeAnimation) {
+        addFrame(frames, board, cellHighlight(rows, cols, activeRow, activeCol, 2), "landed");
+      }
+
+      let activeColNow = activeCol;
+      let score = Number(state.score) || 0;
+      const created = [];
+      const componentSizes = [];
+      const safetyLimit = rows * cols + 1;
+      for (let step = 0; step < safetyLimit; step += 1) {
+        let result = tryMerge(board, activeRow, activeColNow);
+        if (!result.merged) {
+          result = findGlobalMerge(board);
+          if (!result.merged) break;
+        }
+        if (includeAnimation) {
+          addFrame(frames, result.sourceBoard, componentHighlight(rows, cols, result.component, 1), "merge");
+          addFrame(frames, result.resultBoard, cellHighlight(rows, cols, result.activeRow, result.activeCol, 2), "result");
+        }
+        activeRow = result.activeRow;
+        activeColNow = result.activeCol;
+        score += result.createdValue;
+        created.push(result.createdValue);
+        componentSizes.push(result.component.length);
+      }
+
+      const seedRef = { value: sanitizeSeed(state.rngSeed) };
+      for (let i = 0; i < nextTiles.length - 1; i += 1) nextTiles[i] = nextTiles[i + 1];
+      maxObservedTile = Math.max(maxObservedTile, boardMax(board));
+      nextTiles[nextTiles.length - 1] = drawTileForObserved(config, maxObservedTile, seedRef);
+      const over = boardIsOver(board);
+      if (includeAnimation) addFrame(frames, board, emptyHighlight(rows, cols), "final");
+      return {
+        board: board,
+        score: score,
+        nextTiles: nextTiles,
+        rngSeed: seedRef.value,
+        over: over,
+        moves: (Number(state.moves) || 0) + 1,
+        config: config,
+        lastDrop: {
+          column: activeCol + 1,
+          row: activeRow + 1,
+          value: droppedValue,
+          finalValue: board[activeRow][activeColNow],
+          merges: created.length,
+          created: created,
+          componentSizes: componentSizes
+        },
+        animation: { frames: frames },
+        continuesUsed: continuesUsed,
+        continuesRemaining: continuesRemaining,
+        maxObservedTile: maxObservedTile,
+        lastContinue: state.lastContinue || {
+          clearedRows: 0,
+          continuesUsed: continuesUsed,
+          continuesRemaining: continuesRemaining
+        },
+        message: over ? "Game over." : (created.length ? "Merged." : "Dropped.")
+      };
+    }
+
+    function continueGame(state) {
+      const config = normalizeConfig(state.config);
+      if (!state.over) throw new Error("Game is not over.");
+      const continuesUsed = Number.isFinite(Number(state.continuesUsed)) ? Number(state.continuesUsed) : 0;
+      const continuesRemaining = Number.isFinite(Number(state.continuesRemaining))
+        ? Number(state.continuesRemaining)
+        : Math.max(0, config.maxContinues - continuesUsed);
+      if (continuesRemaining <= 0) throw new Error("No continues remain.");
+
+      const board = cloneBoard(state.board);
+      const clearedRows = Math.min(config.rows, Math.max(1, config.continueClearRows));
+      const firstClearedRow = config.rows - clearedRows;
+      for (let row = firstClearedRow; row < config.rows; row += 1) {
+        for (let col = 0; col < config.cols; col += 1) {
+          board[row][col] = 0;
+        }
+      }
+      const nextContinuesUsed = continuesUsed + 1;
+      const nextContinuesRemaining = continuesRemaining - 1;
+      return {
+        board: board,
+        score: Number(state.score) || 0,
+        nextTiles: state.nextTiles.slice(),
+        rngSeed: sanitizeSeed(state.rngSeed),
+        over: false,
+        moves: Number(state.moves) || 0,
+        config: config,
+        lastDrop: state.lastDrop || null,
+        animation: { frames: [] },
+        continuesUsed: nextContinuesUsed,
+        continuesRemaining: nextContinuesRemaining,
+        maxObservedTile: Math.max(Number(state.maxObservedTile) || 2, boardMax(state.board)),
+        lastContinue: {
+          clearedRows: clearedRows,
+          continuesUsed: nextContinuesUsed,
+          continuesRemaining: nextContinuesRemaining
+        },
+        message: "Continued. Cleared top rows."
+      };
+    }
+
+    function columnHeights(board) {
+      const rows = board.length;
+      const cols = board[0].length;
+      const heights = [];
+      for (let col = 0; col < cols; col += 1) {
+        let height = 0;
+        for (let row = 0; row < rows; row += 1) {
+          if (board[row][col] > 0) height = row + 1;
+        }
+        heights.push(height);
+      }
+      return heights;
+    }
+
+    function mergePotential(board) {
+      let total = 0;
+      const rows = board.length;
+      const cols = board[0].length;
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const value = board[row][col];
+          if (!value) continue;
+          if (row + 1 < rows && board[row + 1][col] === value) total += Math.log2(value);
+          if (col + 1 < cols && board[row][col + 1] === value) total += Math.log2(value);
+        }
+      }
+      return total;
+    }
+
+    function boardQuality(state) {
+      const board = state.board;
+      const heights = columnHeights(board);
+      const values = [];
+      let empty = 0;
+      board.forEach(row => row.forEach(value => {
+        if (value > 0) values.push(value); else empty += 1;
+      }));
+      const totalHeight = heights.reduce((a, b) => a + b, 0);
+      const maxHeight = Math.max.apply(null, heights);
+      let bumpiness = 0;
+      for (let i = 1; i < heights.length; i += 1) bumpiness += Math.abs(heights[i] - heights[i - 1]);
+      const maxTile = values.length ? Math.log2(Math.max.apply(null, values)) : 0;
+      return empty * 5 + mergePotential(board) * 6 + maxTile * 4 - totalHeight * 1.2 - maxHeight * 3 - bumpiness * 1.5;
+    }
+
+    function growthBonus(state) {
+      const created = state.lastDrop.created || [];
+      const sizes = state.lastDrop.componentSizes || [];
+      let total = 0;
+      for (let i = 0; i < Math.min(created.length, sizes.length); i += 1) {
+        if (sizes[i] >= 3) total += Math.max(sizes[i] - 2, 0) * created[i] * (created[i] >= 64 ? 10 : 4);
+      }
+      return total;
+    }
+
+    function scoreMove(baseState, out) {
+      const penalty = out.over ? -10000 : 0;
+      return (out.score - baseState.score) * 20 + boardQuality(out) + growthBonus(out) + penalty;
+    }
+
+    function bestMove(state) {
+      const cols = legalColumns(state);
+      if (!cols.length) return null;
+      let best = null;
+      cols.forEach(col => {
+        try {
+          const out = dropTile(state, col, { animate: false });
+          const estimate = scoreMove(state, out);
+          if (!best || estimate > best.estimate || (estimate === best.estimate && col < best.column)) {
+            best = { column: col, estimate: estimate };
+          }
+        } catch (e) {
+          return;
+        }
+      });
+      return best;
+    }
+
+    function runFixtures() {
+      const config = normalizeConfig({ nextCount: 3 });
+      const plain = newGame(config, 1);
+      plain.nextTiles = [2, 4, 8];
+      const plainOut = dropTile(plain, 3, { animate: false });
+
+      const pair = newGame(config, 1);
+      pair.board[0][0] = 2;
+      pair.nextTiles = [2, 4, 8];
+      const pairOut = dropTile(pair, 1, { animate: false });
+
+      const triple = newGame(config, 1);
+      triple.board[0][0] = 2;
+      triple.board[0][1] = 2;
+      triple.nextTiles = [2, 4, 8];
+      const tripleOut = dropTile(triple, 1, { animate: false });
+
+      const cascade = newGame(config, 1);
+      cascade.board[0][0] = 2;
+      cascade.board[0][1] = 4;
+      cascade.nextTiles = [2, 4, 8];
+      const cascadeOut = dropTile(cascade, 1, { animate: false });
+
+      const byproduct = newGame(normalizeConfig({ rows: 4, cols: 4, nextCount: 3 }), 1);
+      byproduct.board[0][0] = 2;
+      byproduct.board[0][1] = 2;
+      byproduct.board[1][1] = 128;
+      byproduct.board[0][2] = 128;
+      byproduct.nextTiles = [2, 4, 8];
+      const byproductOut = dropTile(byproduct, 1, { animate: false });
+
+      const repeatedGlobal = newGame(normalizeConfig({ rows: 3, cols: 4, nextCount: 3 }), 1);
+      repeatedGlobal.board[0][0] = 4;
+      repeatedGlobal.board[0][1] = 2;
+      repeatedGlobal.board[0][2] = 2;
+      repeatedGlobal.nextTiles = [16, 2, 2];
+      const repeatedGlobalOut = dropTile(repeatedGlobal, 4, { animate: false });
+
+      const globalOrder = newGame(normalizeConfig({ rows: 3, cols: 5, nextCount: 3 }), 1);
+      globalOrder.board[0][0] = 2;
+      globalOrder.board[0][1] = 2;
+      globalOrder.board[1][3] = 8;
+      globalOrder.board[1][4] = 8;
+      globalOrder.nextTiles = [64, 2, 2];
+      const globalOrderOut = dropTile(globalOrder, 3, { animate: false });
+
+      const fullColumn = newGame(config, 1);
+      for (let row = 0; row < config.rows; row += 1) {
+        fullColumn.board[row][0] = Math.pow(2, row + 1);
+      }
+      fullColumn.nextTiles = [2, 4, 8];
+      let fullColumnRejected = false;
+      try {
+        dropTile(fullColumn, 1, { animate: false });
+      } catch (e) {
+        fullColumnRejected = /Column is full/.test(e.message);
+      }
+
+      const capped = newGame(config, 1);
+      capped.board[0][1] = 1024;
+      capped.nextTiles = [2, 2, 2];
+      capped.rngSeed = 1;
+      const cappedOut = dropTile(capped, 3, { animate: false });
+      const replacement = cappedOut.nextTiles[cappedOut.nextTiles.length - 1];
+      const allowedCapped = [2, 4, 8, 16, 32, 64, 128, 256];
+
+      const over = newGame(normalizeConfig({ rows: 2, cols: 2, nextCount: 1 }), 1);
+      over.board[0][0] = 4;
+      over.board[1][0] = 8;
+      over.board[0][1] = 16;
+      over.nextTiles = [2];
+      const overOut = dropTile(over, 2, { animate: false });
+
+      const continued = newGame(normalizeConfig({ rows: 5, cols: 2, nextCount: 1 }), 1);
+      for (let row = 0; row < continued.config.rows; row += 1) {
+        for (let col = 0; col < continued.config.cols; col += 1) {
+          continued.board[row][col] = Math.pow(2, row + col + 1);
+        }
+      }
+      continued.over = true;
+      continued.score = 1234;
+      continued.moves = 9;
+      continued.nextTiles = [64];
+      continued.rngSeed = 77;
+      continued.maxObservedTile = 1024;
+      const continuedOut = continueGame(continued);
+
+      const exhausted = newGame(normalizeConfig({ rows: 5, cols: 2, nextCount: 1 }), 1);
+      exhausted.over = true;
+      exhausted.continuesRemaining = 0;
+      let continueExhausted = false;
+      try {
+        continueGame(exhausted);
+      } catch (e) {
+        continueExhausted = /No continues remain/.test(e.message);
+      }
+
+      const results = {
+        version: VERSION,
+        plainDrop: plainOut.board[0][2] === 2 && plainOut.nextTiles[0] === 4,
+        fullColumnRejected: fullColumnRejected,
+        pairMerge: pairOut.board[0][0] === 4 && pairOut.score === 4,
+        tripleMerge: tripleOut.board[0][0] === 8 && tripleOut.score === 8,
+        cascadeMerge: cascadeOut.board[0][0] === 8 && cascadeOut.score === 12,
+        byproductCascadeMerge: byproductOut.board[0][1] === 256 &&
+          byproductOut.score === 264 &&
+          JSON.stringify(byproductOut.lastDrop.created) === JSON.stringify([8, 256]) &&
+          JSON.stringify(byproductOut.lastDrop.componentSizes) === JSON.stringify([3, 2]),
+        repeatedGlobalCascade: repeatedGlobalOut.board[0][1] === 8 &&
+          repeatedGlobalOut.board[0][3] === 16 &&
+          JSON.stringify(repeatedGlobalOut.lastDrop.created) === JSON.stringify([4, 8]),
+        globalCascadeOrder: JSON.stringify(globalOrderOut.lastDrop.created) === JSON.stringify([4, 16]) &&
+          globalOrderOut.board[0][0] === 4 && globalOrderOut.board[0][3] === 16,
+        dynamicSpawnCap: allowedCapped.indexOf(replacement) >= 0 && replacement <= 256,
+        gameOver: overOut.over === true && overOut.message === "Game over.",
+        continueClearsRows: continuedOut.board[4][0] === 0 && continuedOut.board[3][1] === 0 &&
+          continuedOut.board[2][0] === 0 && continuedOut.board[1][0] > 0,
+        continueState: continuedOut.over === false && continuedOut.score === 1234 &&
+          continuedOut.moves === 9 && continuedOut.continuesRemaining === 2,
+        continueMaxObserved: continuedOut.maxObservedTile === 1024,
+        continueExhausted: continueExhausted
+      };
+      results.all = results.plainDrop && results.fullColumnRejected &&
+        results.pairMerge && results.tripleMerge && results.cascadeMerge &&
+        results.byproductCascadeMerge && results.repeatedGlobalCascade &&
+        results.globalCascadeOrder && results.dynamicSpawnCap && results.gameOver &&
+        results.continueClearsRows && results.continueState &&
+        results.continueMaxObserved && results.continueExhausted;
+      return results;
+    }
+
+    window.mergeGridRStaticEngine = {
+      version: VERSION,
+      newGame: newGame,
+      dropTile: dropTile,
+      continueGame: continueGame,
+      legalColumns: legalColumns,
+      bestMove: bestMove,
+      runFixtures: runFixtures
+    };
+
+    const refs = {
+      canvas: document.getElementById("boardCanvas"),
+      boardWrap: document.getElementById("boardWrap"),
+      labels: document.getElementById("labelLayer"),
+      columnRow: document.getElementById("columnRow"),
+      score: document.getElementById("score"),
+      best: document.getElementById("best"),
+      preview: document.getElementById("preview"),
+      nextRow: document.getElementById("nextRow"),
+      distribution: document.getElementById("distribution"),
+      animate: document.getElementById("animate"),
+      hint: document.getElementById("hint"),
+      autoMove: document.getElementById("autoMove"),
+      autoplay: document.getElementById("autoplay"),
+      speed: document.getElementById("speed"),
+      instant: document.getElementById("instant"),
+      continueGame: document.getElementById("continueGame"),
+      restart: document.getElementById("restart"),
+      message: document.getElementById("message"),
+      gameOver: document.getElementById("gameOver")
+    };
+
+    const gl = refs.canvas.getContext("webgl", { antialias: true });
+    let program = null;
+    let positionBuffer = null;
+    let state = null;
+    let activeConfig = normalizeConfig(DEFAULT_CONFIG);
+    let selectedCol = 1;
+    let lock = false;
+    let autoplayTimer = null;
+    let speedIndex = 0;
+    const speeds = [1, 2, 4, 8];
+
+    function compileShader(type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        throw new Error(gl.getShaderInfoLog(shader));
+      }
+      return shader;
+    }
+
+    function initWebGL() {
+      if (!gl) return false;
+      const vertex = compileShader(gl.VERTEX_SHADER, "attribute vec2 a_position; void main(){ gl_Position = vec4(a_position, 0.0, 1.0); }");
+      const fragment = compileShader(gl.FRAGMENT_SHADER, "precision mediump float; uniform vec4 u_color; void main(){ gl_FragColor = u_color; }");
+      program = gl.createProgram();
+      gl.attachShader(program, vertex);
+      gl.attachShader(program, fragment);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(program));
+      }
+      positionBuffer = gl.createBuffer();
+      gl.useProgram(program);
+      return true;
+    }
+
+    function resizeCanvas() {
+      const rect = refs.boardWrap.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.max(1, Math.floor(rect.width * dpr));
+      const height = Math.max(1, Math.floor(rect.height * dpr));
+      if (refs.canvas.width !== width || refs.canvas.height !== height) {
+        refs.canvas.width = width;
+        refs.canvas.height = height;
+      }
+      if (gl) gl.viewport(0, 0, refs.canvas.width, refs.canvas.height);
+    }
+
+    function rgba(value, fallback) {
+      const c = PALETTE[value] || fallback || [96, 112, 160, 255];
+      return c.map((x, i) => i < 3 ? x / 255 : x / 255);
+    }
+
+    function drawRect(x0, y0, x1, y1, color) {
+      if (!gl) return;
+      const positionLocation = gl.getAttribLocation(program, "a_position");
+      const colorLocation = gl.getUniformLocation(program, "u_color");
+      const vertices = new Float32Array([x0, y0, x1, y0, x0, y1, x0, y1, x1, y0, x1, y1]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STREAM_DRAW);
+      gl.enableVertexAttribArray(positionLocation);
+      gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform4fv(colorLocation, color);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+
+    function rectForCell(row, col, rows, cols, pad) {
+      const x0 = -1 + 2 * ((col + pad) / cols);
+      const x1 = -1 + 2 * ((col + 1 - pad) / cols);
+      const y0 = -1 + 2 * ((row + pad) / rows);
+      const y1 = -1 + 2 * ((row + 1 - pad) / rows);
+      return [x0, y0, x1, y1];
+    }
+
+    function renderLabels(viewState) {
+      refs.labels.textContent = "";
+      const rows = viewState.config.rows;
+      const cols = viewState.config.cols;
+      const rect = refs.boardWrap.getBoundingClientRect();
+      const fontSize = Math.max(16, Math.min(38, rect.width / cols * 0.26));
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const value = viewState.board[row][col];
+          if (!value) continue;
+          const div = document.createElement("div");
+          div.className = "tile-label";
+          div.textContent = String(value);
+          div.style.left = (col / cols * 100) + "%";
+          div.style.bottom = (row / rows * 100) + "%";
+          div.style.width = (100 / cols) + "%";
+          div.style.height = (100 / rows) + "%";
+          div.style.fontSize = fontSize + "px";
+          refs.labels.appendChild(div);
+        }
+      }
+    }
+
+    function renderBoard(viewState, highlight) {
+      if (!viewState) return;
+      resizeCanvas();
+      if (!gl) {
+        refs.message.textContent = "WebGL is not available in this browser.";
+        return;
+      }
+      const rows = viewState.config.rows;
+      const cols = viewState.config.cols;
+      gl.clearColor(0.043, 0.067, 0.11, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          let color = [0.09, 0.13, 0.19, 1];
+          if (col + 1 === selectedCol) color = [0.125, 0.22, 0.29, 0.95];
+          drawRect.apply(null, rectForCell(row, col, rows, cols, 0.04).concat([color]));
+          if (highlight && highlight[row] && highlight[row][col] === 1) {
+            drawRect.apply(null, rectForCell(row, col, rows, cols, 0.07).concat([[0.99, 0.9, 0.54, 0.65]]));
+          } else if (highlight && highlight[row] && highlight[row][col] === 2) {
+            drawRect.apply(null, rectForCell(row, col, rows, cols, 0.07).concat([[0.86, 0.95, 1, 0.68]]));
+          }
+          const value = viewState.board[row][col];
+          if (value) drawRect.apply(null, rectForCell(row, col, rows, cols, 0.09).concat([rgba(value)]));
+        }
+      }
+      renderLabels(viewState);
+    }
+
+    function highScoreKey(horizon) {
+      return "mergeGridR.static.high-score-preview-" + horizon;
+    }
+
+    function getBest(horizon) {
+      const value = Number(window.localStorage.getItem(highScoreKey(horizon)));
+      return Number.isFinite(value) && value >= 0 ? value : 0;
+    }
+
+    function setBest(horizon, score) {
+      window.localStorage.setItem(highScoreKey(horizon), String(Math.max(0, Number(score) || 0)));
+    }
+
+    function format(value) {
+      return new Intl.NumberFormat().format(value);
+    }
+
+    function updateBest() {
+      const best = getBest(activeConfig.nextCount);
+      if (state.score > best) setBest(activeConfig.nextCount, state.score);
+    }
+
+    function renderNextTiles(nextTiles) {
+      const boardWidth = refs.boardWrap.getBoundingClientRect().width;
+      if (Number.isFinite(boardWidth) && boardWidth > 0) {
+        refs.nextRow.style.setProperty("--preview-tile-max", (boardWidth * 0.3) + "px");
+      }
+      refs.nextRow.textContent = "";
+      nextTiles.forEach(value => {
+        const tile = document.createElement("div");
+        tile.className = "next-tile";
+        tile.textContent = String(value);
+        const c = rgba(value).map(x => Math.round(x * 255));
+        tile.style.background = "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+        refs.nextRow.appendChild(tile);
+      });
+    }
+
+    function renderUi() {
+      refs.score.textContent = format(state.score);
+      refs.best.textContent = format(getBest(activeConfig.nextCount));
+      refs.gameOver.style.display = state.over ? "block" : "none";
+      refs.gameOver.textContent = state.over
+        ? "Game over. Continues remaining: " + Math.max(0, Number(state.continuesRemaining) || 0)
+        : "Game over";
+      const canContinue = !!(state.over && Number(state.continuesRemaining) > 0);
+      refs.continueGame.style.display = canContinue ? "block" : "none";
+      refs.continueGame.disabled = !canContinue;
+      renderNextTiles(state.nextTiles);
+      refs.columnRow.textContent = "";
+      for (let col = 1; col <= activeConfig.cols; col += 1) {
+        const button = document.createElement("button");
+        button.textContent = String(col);
+        button.className = col === selectedCol ? "selected" : "";
+        button.addEventListener("click", () => doDrop(col));
+        refs.columnRow.appendChild(button);
+      }
+      refs.speed.textContent = "Speed x" + speeds[speedIndex];
+      renderBoard(state);
+    }
+
+    function setMessage(text) {
+      refs.message.textContent = text || "";
+    }
+
+    function readPreview() {
+      return clampInt(refs.preview.value, activeConfig.nextCount, 1);
+    }
+
+    function readConfig() {
+      return normalizeConfig({
+        rows: DEFAULT_CONFIG.rows,
+        cols: DEFAULT_CONFIG.cols,
+        nextCount: readPreview(),
+        spawnDistribution: refs.distribution.value,
+        spawnWeightDecay: DEFAULT_CONFIG.spawnWeightDecay,
+        maxSpawnValue: DEFAULT_CONFIG.maxSpawnValue,
+        maxContinues: DEFAULT_CONFIG.maxContinues,
+        continueClearRows: DEFAULT_CONFIG.continueClearRows
+      });
+    }
+
+    function startGame(config, message) {
+      stopAutoplay();
+      activeConfig = normalizeConfig(config || readConfig());
+      state = newGame(activeConfig, Date.now());
+      selectedCol = Math.ceil(activeConfig.cols / 2);
+      setMessage(message || "");
+      renderUi();
+    }
+
+    function playFrames(frames, finalState) {
+      if (!refs.animate.checked || !frames.length) {
+        state = finalState;
+        updateBest();
+        renderUi();
+        return;
+      }
+      lock = true;
+      let index = 0;
+      const show = () => {
+        const frame = frames[index];
+        renderBoard({ board: frame.board, config: activeConfig }, frame.highlight);
+        index += 1;
+        if (index < frames.length) {
+          window.setTimeout(show, 85);
+        } else {
+          state = finalState;
+          updateBest();
+          renderUi();
+          lock = false;
+        }
+      };
+      show();
+    }
+
+    function doDrop(column) {
+      if (lock) return false;
+      selectedCol = Math.max(1, Math.min(activeConfig.cols, Number(column) || selectedCol));
+      if (state.over) {
+        setMessage(Number(state.continuesRemaining) > 0 ? "Game over. Continue or restart to play again." : "Game over. Restart to play again.");
+        return false;
+      }
+      try {
+        const out = dropTile(state, selectedCol, { animate: refs.animate.checked });
+        setMessage(out.over ? "Game over. Continue or restart to play again." : (out.lastDrop.merges ? "Merged to " + out.lastDrop.finalValue + "." : "Dropped."));
+        renderNextTiles(out.nextTiles);
+        playFrames(out.animation.frames, out);
+        return true;
+      } catch (error) {
+        setMessage(error.message);
+        renderUi();
+        return false;
+      }
+    }
+
+    function hint() {
+      const move = bestMove(state);
+      if (!move) {
+        setMessage("No autoplay move is available.");
+        return null;
+      }
+      selectedCol = move.column;
+      setMessage("Hint: column " + move.column + " (estimate " + Math.round(move.estimate * 10) / 10 + ").");
+      renderUi();
+      return move;
+    }
+
+    function autoMove() {
+      const move = bestMove(state);
+      if (!move) {
+        setMessage("No autoplay move is available.");
+        stopAutoplay();
+        return false;
+      }
+      return doDrop(move.column);
+    }
+
+    function stopAutoplay() {
+      refs.autoplay.checked = false;
+      if (autoplayTimer) window.clearTimeout(autoplayTimer);
+      autoplayTimer = null;
+    }
+
+    function autoplayLoop() {
+      if (!refs.autoplay.checked || state.over) {
+        stopAutoplay();
+        return;
+      }
+      if (!lock) autoMove();
+      autoplayTimer = window.setTimeout(autoplayLoop, Math.max(40, 250 / speeds[speedIndex]));
+    }
+
+    function instantAutoplay() {
+      stopAutoplay();
+      let current = state;
+      let played = 0;
+      while (!current.over && played < 1000) {
+        const move = bestMove(current);
+        if (!move) break;
+        current = dropTile(current, move.column, { animate: false });
+        selectedCol = move.column;
+        played += 1;
+      }
+      state = current;
+      updateBest();
+      setMessage("Instant autoplay played " + played + " moves.");
+      renderUi();
+    }
+
+    function doContinue() {
+      stopAutoplay();
+      lock = false;
+      try {
+        state = continueGame(state);
+        setMessage("Continued. Cleared " + state.lastContinue.clearedRows + " top rows; " + state.continuesRemaining + " continues remain.");
+        renderUi();
+        return true;
+      } catch (error) {
+        setMessage(error.message);
+        renderUi();
+        return false;
+      }
+    }
+
+    refs.boardWrap.addEventListener("pointerdown", event => {
+      const rect = refs.boardWrap.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const column = Math.max(1, Math.min(activeConfig.cols, Math.floor(x / rect.width * activeConfig.cols) + 1));
+      doDrop(column);
+      event.preventDefault();
+    });
+
+    refs.preview.addEventListener("change", () => {
+      const preview = readPreview();
+      refs.preview.value = String(preview);
+      if (state.moves === 0) {
+        startGame(readConfig());
+      } else {
+        setMessage("Preview " + preview + " will apply on restart.");
+      }
+    });
+
+    refs.distribution.addEventListener("change", () => {
+      if (state.moves === 0) {
+        startGame(readConfig());
+      } else {
+        setMessage("Spawn setting will apply on restart.");
+      }
+    });
+
+    refs.continueGame.addEventListener("click", doContinue);
+    refs.restart.addEventListener("click", () => startGame(readConfig()));
+    refs.hint.addEventListener("click", hint);
+    refs.autoMove.addEventListener("click", autoMove);
+    refs.instant.addEventListener("click", instantAutoplay);
+    refs.speed.addEventListener("click", () => {
+      speedIndex = Math.min(speeds.length - 1, speedIndex + 1);
+      refs.speed.textContent = "Speed x" + speeds[speedIndex];
+      setMessage("Autoplay speed x" + speeds[speedIndex] + ".");
+    });
+    refs.autoplay.addEventListener("change", () => {
+      if (refs.autoplay.checked) autoplayLoop(); else stopAutoplay();
+    });
+    window.addEventListener("resize", () => renderUi());
+    document.addEventListener("keydown", event => {
+      if (event.target && ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)) return;
+      if (/^[1-9]$/.test(event.key) && Number(event.key) <= activeConfig.cols) {
+        doDrop(Number(event.key));
+        event.preventDefault();
+      } else if (event.key === "ArrowLeft") {
+        selectedCol = Math.max(1, selectedCol - 1);
+        renderUi();
+        event.preventDefault();
+      } else if (event.key === "ArrowRight") {
+        selectedCol = Math.min(activeConfig.cols, selectedCol + 1);
+        renderUi();
+        event.preventDefault();
+      } else if (event.key === " " || event.key === "Enter") {
+        doDrop(selectedCol);
+        event.preventDefault();
+      }
+    });
+
+    try {
+      initWebGL();
+      startGame(DEFAULT_CONFIG);
+    } catch (error) {
+      refs.message.textContent = error.message;
+    }
+  })();
+  </script>
+</body>
+</html>
